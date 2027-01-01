@@ -1,0 +1,700 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>部门月度员工考核表格</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdn.jsdelivr.net/npm/font-awesome@4.7.0/css/font-awesome.min.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.8/dist/chart.umd.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        primary: '#165DFF',
+                        secondary: '#6B7280',
+                        success: '#36D399',
+                        warning: '#FFAA33',
+                        danger: '#F87272',
+                        neutral: '#F3F4F6',
+                        'neutral-dark': '#1F2937',
+                    },
+                    fontFamily: { inter: ['Inter', 'sans-serif'] },
+                },
+            }
+        }
+    </script>
+    <style type="text/tailwindcss">
+        @layer utilities {
+            .content-auto { content-visibility: auto; }
+            .table-shadow { box-shadow: 0 4px 20px rgba(0,0,0,0.08); }
+            .card-hover { transition: transform .3s, box-shadow .3s; }
+            .card-hover:hover { transform: translateY(-5px); box-shadow: 0 10px 25px rgba(22,93,255,.15); }
+            .gradient-bg { background: linear-gradient(135deg,#165DFF 0%,#0040C1 100%); }
+            .scrollbar-hide::-webkit-scrollbar { display: none; }
+            .scrollbar-hide { -ms-overflow-style: none; scrollbar-width: none; }
+        }
+    </style>
+</head>
+<body class="font-inter bg-gray-50 text-gray-800 min-h-screen">
+<header class="gradient-bg text-white shadow-lg">
+    <div class="container mx-auto px-4 py-6 md:py-8">
+        <div class="flex flex-col md:flex-row md:items-center justify-between">
+            <div>
+                <h1 class="text-[clamp(1.5rem,3vw,2.5rem)] font-bold tracking-tight">部门月度员工考核表格</h1>
+                <p class="text-blue-100 mt-1 opacity-90">
+                    <i class="fa fa-calendar-o mr-2"></i>
+                    <span id="current-month">2025年7月</span>
+                </p>
+            </div>
+            <div class="mt-4 md:mt-0 flex items-center">
+                <button id="login-btn" class="bg-white text-primary hover:bg-blue-50 px-4 py-2 rounded-lg font-medium flex items-center shadow-md">
+                    <i class="fa fa-user mr-2"></i>登录
+                </button>
+                <div id="user-info" class="hidden text-white mr-4 flex items-center">
+                    <i class="fa fa-user-circle mr-2"></i>
+                    <span>管理员</span>
+                </div>
+                <button id="logout-btn" class="bg-white text-danger hover:bg-red-50 px-4 py-2 rounded-lg font-medium flex items-center shadow-md hidden">
+                    <i class="fa fa-sign-out mr-2"></i>退出
+                </button>
+                <button id="export-excel" class="ml-3 bg-white text-primary hover:bg-blue-50 px-4 py-2 rounded-lg font-medium flex items-center shadow-md">
+                    <i class="fa fa-file-excel-o mr-2"></i>导出Excel
+                </button>
+                <button id="print-table" class="ml-3 bg-transparent border border-white text-white hover:bg-white/10 px-4 py-2 rounded-lg font-medium flex items-center">
+                    <i class="fa fa-print mr-2"></i>打印表格
+                </button>
+            </div>
+        </div>
+    </div>
+</header>
+
+<main class="container mx-auto px-4 py-8">
+    <!-- 统计卡片 -->
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+        <div class="bg-white rounded-xl p-6 shadow-md card-hover">
+            <div class="flex items-center justify-between">
+                <div>
+                    <p class="text-gray-500 text-sm font-medium">本月总加分</p>
+                    <h3 class="text-3xl font-bold mt-1 text-success" id="total-plus">0</h3>
+                </div>
+                <div class="w-12 h-12 rounded-full bg-green-100 flex items-center justify-center">
+                    <i class="fa fa-arrow-up text-success text-xl"></i>
+                </div>
+            </div>
+        </div>
+        <div class="bg-white rounded-xl p-6 shadow-md card-hover">
+            <div class="flex items-center justify-between">
+                <div>
+                    <p class="text-gray-500 text-sm font-medium">本月总减分</p>
+                    <h3 class="text-3xl font-bold mt-1 text-danger" id="total-minus">0</h3>
+                </div>
+                <div class="w-12 h-12 rounded-full bg-red-100 flex items-center justify-center">
+                    <i class="fa fa-arrow-down text-danger text-xl"></i>
+                </div>
+            </div>
+        </div>
+        <div class="bg-white rounded-xl p-6 shadow-md card-hover">
+            <div class="flex items-center justify-between">
+                <div>
+                    <p class="text-gray-500 text-sm font-medium">本月净得分</p>
+                    <h3 class="text-3xl font-bold mt-1 text-primary" id="net-score">0</h3>
+                </div>
+                <div class="w-12 h-12 rounded-full bg-blue-100 flex items-center justify-center">
+                    <i class="fa fa-balance-scale text-primary text-xl"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 表格区域 -->
+    <div class="bg-white rounded-xl shadow-md overflow-hidden table-shadow mb-8">
+        <div class="p-6 border-b border-gray-100 flex flex-col md:flex-row md:items-center justify-between">
+            <h2 class="text-xl font-bold text-gray-800">员工考核明细表</h2>
+            <div class="mt-4 md:mt-0 flex items-center">
+                <div class="relative mr-3">
+                    <select id="month-filter" class="pl-4 pr-10 py-2 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary">
+                        <!-- 动态生成近12个月选项 -->
+                    </select>
+                </div>
+                <div class="relative">
+                    <input type="text" id="search-employee" placeholder="搜索员工姓名/工号/职位..."
+                           class="pl-10 pr-4 py-2 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/30 w-full md:w-64">
+                    <i class="fa fa-search absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400"></i>
+                </div>
+                <button id="reset-filters" class="ml-3 px-4 py-2 border border-gray-200 rounded-lg text-gray-600 hover:bg-gray-50">
+                    <i class="fa fa-refresh mr-1"></i>重置筛选
+                </button>
+                <button id="reset-monthly-data" class="ml-3 bg-white text-danger hover:bg-red-50 px-4 py-2 rounded-lg font-medium flex items-center shadow-md hidden">
+                    <i class="fa fa-refresh mr-2"></i>重置本月数据
+                </button>
+            </div>
+        </div>
+
+        <div class="overflow-x-auto scrollbar-hide">
+            <table class="min-w-full">
+                <thead>
+                <tr class="bg-gray-50">
+                    <th class="px-6 py-4 text-left text-xs font-medium text-gray-500 uppercase">员工姓名</th>
+                    <th class="px-6 py-4 text-left text-xs font-medium text-gray-500 uppercase">工号</th>
+                    <th class="px-6 py-4 text-left text-xs font-medium text-gray-500 uppercase">职位</th>
+                    <th class="px-6 py-4 text-left text-xs font-medium text-gray-500 uppercase">加分项</th>
+                    <th class="px-6 py-4 text-left text-xs font-medium text-gray-500 uppercase">减分项</th>
+                    <th class="px-6 py-4 text-left text-xs font-medium text-gray-500 uppercase">合计</th>
+                    <th id="operation-column" class="hidden px-6 py-4 text-left text-xs font-medium text-gray-500 uppercase">操作</th>
+                    <th id="permission-column" class="hidden px-6 py-4 text-left text-xs font-medium text-gray-500 uppercase">权限</th>
+
+                </tr>
+                </thead>
+                <tbody id="employee-table-body" class="bg-white divide-y divide-gray-200">
+                <!-- 动态渲染 -->
+                </tbody>
+            </table>
+        </div>
+
+        <!-- 分页 -->
+        <div class="px-6 py-4 border-t border-gray-200 flex items-center justify-between">
+            <div class="text-sm text-gray-500">
+                显示 <span id="showing-start">0</span> 到 <span id="showing-end">0</span> 条，共 <span id="total-employees">0</span> 条记录
+            </div>
+            <div class="flex items-center space-x-2" id="pagination-numbers"></div>
+        </div>
+    </div>
+</main>
+
+<footer class="bg-white border-t border-gray-200 py-6">
+    <div class="container mx-auto px-4">
+        <div class="flex flex-col md:flex-row md:items-center justify-between text-sm text-gray-500">
+            <div>© 2025 部门考核管理系统. 保留所有权利.</div>
+            <div class="mt-4 md:mt-0 flex space-x-4">
+                <a href="#" class="hover:text-primary">帮助中心</a>
+                <a href="#" class="hover:text-primary">考核政策</a>
+                <a href="#" class="hover:text-primary">联系我们</a>
+            </div>
+        </div>
+    </div>
+</footer>
+
+<!-- 编辑模态框 -->
+<div id="edit-modal" class="fixed inset-0 bg-black bg-opacity-50 z-50 hidden items-center justify-center">
+    <div class="bg-white rounded-xl shadow-xl w-full max-w-2xl max-h-[90vh] overflow-y-auto">
+        <div class="p-6 border-b border-gray-200 flex items-center justify-between">
+            <h3 class="text-xl font-bold text-gray-800">编辑员工考核</h3>
+            <button id="close-modal"><i class="fa fa-times text-xl text-gray-400 hover:text-gray-600"></i></button>
+        </div>
+        <div class="p-6">
+            <form id="edit-form">
+                <input type="hidden" id="edit-employee-id">
+                <div class="mb-4">
+                    <label class="block text-sm font-medium text-gray-700 mb-1">员工姓名</label>
+                    <input type="text" id="edit-employee-name" disabled class="w-full px-4 py-2 border border-gray-300 rounded-lg bg-gray-100">
+                </div>
+                <div class="mb-4">
+                    <label class="block text-sm font-medium text-gray-700 mb-1">工号</label>
+                    <input type="text" id="edit-employee-number" disabled class="w-full px-4 py-2 border border-gray-300 rounded-lg bg-gray-100">
+                </div>
+                <div class="mb-4">
+                    <label class="block text-sm font-medium text-gray-700 mb-1">职位</label>
+                    <input type="text" id="edit-employee-position" disabled class="w-full px-4 py-2 border border-gray-300 rounded-lg bg-gray-100">
+                </div>
+
+                <div class="mb-4">
+                    <label class="block text-sm font-medium text-gray-700 mb-1">加分项 <span class="text-green-600">(+)</span></label>
+                    <div id="plus-items-container"></div>
+                    <button type="button" id="add-plus-item" class="mt-2 text-primary hover:text-blue-700 text-sm flex items-center">
+                        <i class="fa fa-plus-circle mr-1"></i>添加加分项
+                    </button>
+                </div>
+
+                <div class="mb-6">
+                    <label class="block text-sm font-medium text-gray-700 mb-1">减分项 <span class="text-red-500">(-)</span></label>
+                    <div id="minus-items-container"></div>
+                    <button type="button" id="add-minus-item" class="mt-2 text-primary hover:text-blue-700 text-sm flex items-center">
+                        <i class="fa fa-plus-circle mr-1"></i>添加减分项
+                    </button>
+                </div>
+
+                <div class="flex justify-end space-x-3">
+                    <button type="button" id="cancel-edit" class="px-4 py-2 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50">取消</button>
+                    <button type="submit" class="px-4 py-2 bg-primary text-white rounded-lg hover:bg-blue-600">保存</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script>
+    /* ========== 登录检查 ========== */
+    // 检查登录状态
+    function checkLoginStatus() {
+        // 从localStorage获取登录状态
+        return localStorage.getItem('isLoggedIn') === 'true';
+    }
+
+    // 页面加载完成后执行
+    document.addEventListener('DOMContentLoaded', function() {
+        isLoggedIn = checkLoginStatus();
+        // 更新登录状态UI
+        updateUIForLoginState(isLoggedIn);
+    });
+
+    /* ========== 全局 ========== */
+    let employees = [];
+    let currentPage = 1;
+    const rowsPerPage = 34;
+    const currentUser = { hasPermission: true }; // 当前用户权限
+    let isLoggedIn = false; // 登录状态变量
+
+    // 登录功能
+    function login() {
+        // 跳转到登录页面
+        window.location.href = 'login.html';
+    }
+
+    // 登出功能
+    function logout() {
+        // 清除登录状态
+        localStorage.removeItem('isLoggedIn');
+        // 更新UI
+        updateUIForLoginState(false);
+    }
+
+    // 重置本月数据功能
+    function resetMonthlyData() {
+        if (confirm('确定要重置本月数据吗？此操作将清除所有员工的考核记录，但保留员工基本信息。')) {
+            // 保留员工基本信息，清零考核数据
+            employees.forEach(emp => {
+                emp.plus = [];
+                emp.minus = [];
+                emp.totalPlus = 0;
+                emp.totalMinus = 0;
+            });
+            // 重新计算分数
+            calculateScores();
+            // 重新渲染表格
+            renderTable();
+            alert('本月数据已重置');
+        }
+    }
+
+    // 更新登录状态UI
+    function updateUIForLoginState(isLoggedIn) {
+        document.getElementById('login-btn').classList.toggle('hidden', isLoggedIn);
+        document.getElementById('logout-btn').classList.toggle('hidden', !isLoggedIn);
+        document.getElementById('user-info').classList.toggle('hidden', !isLoggedIn);
+        document.getElementById('export-excel').classList.toggle('hidden', !isLoggedIn);
+        document.getElementById('print-table').classList.toggle('hidden', !isLoggedIn);
+        document.getElementById('reset-monthly-data').classList.toggle('hidden', !isLoggedIn);
+        document.getElementById('operation-column').classList.toggle('hidden', !isLoggedIn);
+        document.getElementById('permission-column').classList.toggle('hidden', !isLoggedIn);
+        renderTable(); // 重新渲染表格以显示/隐藏操作列
+
+        // 绑定登出按钮事件
+        if (isLoggedIn) {
+            document.getElementById('logout-btn').addEventListener('click', logout);
+        }
+
+        // 绑定导出和打印按钮事件（未登录时提示）
+        const exportBtn = document.getElementById('export-excel');
+        const printBtn = document.getElementById('print-table');
+
+        if (!isLoggedIn) {
+            exportBtn.onclick = function() {
+                alert('请先登录系统以使用导出功能');
+                login();
+            };
+
+            printBtn.onclick = function() {
+                alert('请先登录系统以使用打印功能');
+                login();
+            };
+        } else {
+            // 已登录状态下，可以在这里绑定实际的导出和打印功能
+            exportBtn.onclick = function() {
+                // 实际导出功能
+                exportToExcel();
+            };
+
+            // 导出到Excel函数
+            function exportToExcel() {
+                // 获取当前选中的月份
+                const month = document.getElementById('month-filter').value;
+                const monthText = document.getElementById('month-filter').options[document.getElementById('month-filter').selectedIndex].text;
+
+                // 准备导出数据
+                const exportData = employees.map(emp => {
+                    const net = emp.totalPlus - emp.totalMinus;
+                    return {
+                        '员工姓名': emp.name,
+                        '工号': emp.number,
+                        '职位': emp.position,
+                        '加分项': '+' + emp.totalPlus + ' (' + (emp.plus?.length || 0) + '项)',
+                        '减分项': '-' + emp.totalMinus + ' (' + (emp.minus?.length || 0) + '项)',
+                        '合计': (net >= 0 ? '+' : '') + net
+                    };
+                });
+
+                // 创建工作簿和工作表
+                const ws = XLSX.utils.json_to_sheet(exportData);
+                const wb = XLSX.utils.book_new();
+                XLSX.utils.book_append_sheet(wb, ws, '员工考核数据');
+
+                // 导出Excel文件
+                XLSX.writeFile(wb, `部门月度员工考核表_${monthText}.xlsx`);
+                alert('Excel导出成功！');
+            }
+
+            printBtn.onclick = function() {
+                // 实际打印功能
+                window.print();
+            };
+        }
+    }
+
+    // 绑定登录按钮事件
+    document.getElementById('login-btn').addEventListener('click', login);
+
+    // 绑定重置本月数据按钮事件
+    document.getElementById('reset-monthly-data').addEventListener('click', resetMonthlyData);
+
+    /* ========== 工具 ========== */
+    const $ = sel => document.querySelector(sel);
+    const $$ = sel => [...document.querySelectorAll(sel)];
+
+    /* ========== 权限控制 ========== */
+    function togglePermission(empId, hasPermission) {
+        const emp = employees.find(e => e.id === empId);
+        if (emp) {
+            emp.hasPermission = hasPermission;
+            renderTable(); // 更新表格状态
+        }
+    }
+
+    /* ========== API ========== */
+    // 生成近12个月选项
+    function generateMonthOptions() {
+        const select = document.getElementById('month-filter');
+        const now = new Date();
+        for (let i = 0; i < 12; i++) {
+            const date = new Date(now.getFullYear(), now.getMonth() - i, 1);
+            const year = date.getFullYear();
+            const month = String(date.getMonth() + 1).padStart(2, '0');
+            const value = `${year}-${month}`;
+            const text = `${year}年${month}月`;
+            const option = document.createElement('option');
+            option.value = value;
+            option.textContent = text;
+            if (i === 0) option.selected = true; // 默认选中当前月
+            select.appendChild(option);
+        }
+        // 更新当前月份显示
+        document.getElementById('current-month').textContent = select.options[select.selectedIndex].text;
+    }
+
+    // 初始化页面时生成月份选项
+    generateMonthOptions();
+
+    // 月份筛选变更事件
+    document.getElementById('month-filter').addEventListener('change', function() {
+        document.getElementById('current-month').textContent = this.options[this.selectedIndex].text;
+
+        async function loadEmployees() {
+            const month = document.getElementById('month-filter').value;
+            employees = await api.list(month);
+            employees.forEach(emp => {
+                emp.hasPermission = false;
+            });
+            calculateScores();
+            renderTable();
+        }
+
+        loadEmployees();
+    });
+
+    // API调用添加月份参数
+    const api = {
+        list: (month) => fetch(`/api/employee?month=${month}`).then(r => r.json()),
+        one : (id, month) => fetch(`/api/employee/${id}?month=${month}`).then(r => r.json()),
+        save: (id, data, month) => fetch(`/api/employee/${id}?month=${month}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(data)
+        })
+    };
+
+    /* ========== 计算统计 ========== */
+    function calculateScores() {
+        let totalPlus = 0, totalMinus = 0;
+        employees.forEach(e => {
+            e.totalPlus  = (e.plus  || []).reduce((s, i) => s + i.score, 0);
+            e.totalMinus = Math.abs((e.minus || []).reduce((s, i) => s + i.score, 0));
+            totalPlus  += e.totalPlus;
+            totalMinus += e.totalMinus;
+        });
+        $('#total-plus').textContent  = '+' + totalPlus.toLocaleString();
+        $('#total-minus').textContent = '-' + totalMinus.toLocaleString();
+        $('#net-score').textContent   = (totalPlus - totalMinus >= 0 ? '+' : '') + (totalPlus - totalMinus).toLocaleString();
+    }
+
+    /* ========== 渲染表格 ========== */
+    function renderTable(filtered = employees) {
+        const tbody = $('#employee-table-body');
+        tbody.innerHTML = '';
+        const start = (currentPage - 1) * rowsPerPage;
+        const end   = Math.min(start + rowsPerPage, filtered.length);
+        const slice = filtered.slice(start, end);
+
+        slice.forEach(e => {
+            const tr = document.createElement('tr');
+            tr.className = 'hover:bg-gray-50';
+            const net = e.totalPlus - e.totalMinus;
+            tr.innerHTML = `
+  <td class="px-6 py-4 whitespace-nowrap">
+    <div class="flex items-center">
+      <div class="w-10 h-10 rounded-full bg-primary/10 flex-center text-primary">${e.name.charAt(0)}</div>
+      <span class="ml-3">${e.name}</span>
+    </div>
+  </td>
+  <td class="px-6 py-4">${e.number}</td>
+  <td class="px-6 py-4">${e.position}</td>
+  <td class="px-6 py-4 text-sm text-green-600">+${e.totalPlus}<div class="text-xs text-gray-500">${e.plus?.length || 0}项</div></td>
+  <td class="px-6 py-4 text-sm text-red-500">-${e.totalMinus}<div class="text-xs text-gray-500">${e.minus?.length || 0}项</div></td>
+  <td class="px-6 py-4 font-semibold ${net >= 0 ? 'text-green-600' : 'text-red-500'}">${net >= 0 ? '+' : ''}${net}</td>
+
+  ${isLoggedIn ? `
+  <td class="px-6 py-4">
+    <button class="edit-btn ${e.hasPermission ? 'text-primary hover:underline cursor-pointer' : 'text-gray-400 cursor-not-allowed'}"
+            data-id="${e.id}"
+            ${!e.hasPermission ? 'disabled' : ''}
+            title="${e.hasPermission ? '编辑' : '无权限，无法编辑'}">
+      <i class="fa fa-pencil mr-1"></i>编辑
+    </button>
+  </td>
+  <td class="px-6 py-4">
+    <label class="relative inline-flex items-center cursor-pointer">
+      <input type="checkbox" class="sr-only peer" ${e.hasPermission ? 'checked' : ''} onchange="togglePermission(${e.id}, this.checked)">
+      <div class="w-11 h-6 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary"></div>
+    </label>
+  </td>` : ''}`;
+            tbody.appendChild(tr);
+        });
+
+        /* 分页信息 */
+        $('#showing-start').textContent = start + 1;
+        $('#showing-end').textContent   = end;
+        $('#total-employees').textContent = filtered.length;
+        renderPagination(filtered.length);
+        // $$('.edit-btn').forEach(b => b.onclick = () => openEditModal(+b.dataset.id));
+        $$('.edit-btn').forEach(btn => {
+            btn.onclick = () => {
+                const id = +btn.dataset.id;
+                const emp = employees.find(e => e.id === id);
+                if (!emp || !emp.hasPermission) {
+                    alert('该员工未开启编辑权限，无法操作');
+                    return;
+                }
+                openEditModal(id);
+            };
+        });
+    }
+
+    /* ========== 分页 ========== */
+    function renderPagination(total) {
+        const pages = Math.ceil(total / rowsPerPage);
+        const box = $('#pagination-numbers');
+        box.innerHTML = '';
+        const range = (s, e) => Array.from({length: e - s + 1}, (_, i) => s + i);
+        let nums = pages <= 5 ? range(1, pages) : [];
+        if (pages > 5) {
+            const near = [currentPage - 1, currentPage, currentPage + 1].filter(v => v >= 1 && v <= pages);
+            nums = [1, ...(currentPage > 3 ? ['...'] : []), ...near, ...(currentPage < pages - 2 ? ['...'] : []), pages].filter((v,i,a)=>v!=='...'||a[i-1]!=='...');
+        }
+        nums.forEach(n => {
+            if (n === '...') { box.append('...'); return; }
+            const b = document.createElement('button');
+            b.className = `px-3 py-1 rounded border ${n === currentPage ? 'bg-primary text-white border-primary' : 'border-gray-200 hover:bg-gray-50'}`;
+            b.textContent = n;
+            b.onclick = () => { currentPage = n; renderTable(); };
+            box.appendChild(b);
+        });
+    }
+
+    /* ========== 模态框 ========== */
+    function createItemRow(reason = '', score = '') {
+        const div = document.createElement('div');
+        div.className = 'flex items-center mb-2';
+        div.innerHTML = `
+    <input type="text" placeholder="原因" value="${reason}" class="flex-1 mr-2 px-3 py-1 border rounded-lg" required>
+    <input type="number" placeholder="分值" value="${score}" min="0" class="w-20 mr-2 px-3 py-1 border rounded-lg" required>
+    <button type="button" class="remove-item text-gray-400 hover:text-red-500"><i class="fa fa-times"></i></button>`;
+
+        // 实时输入校验
+        const scoreInput = div.querySelector('input[type="number"]');
+        scoreInput.addEventListener('input', () => {
+            scoreInput.value = Math.max(0, parseInt(scoreInput.value) || 0);
+        });
+
+        div.querySelector('.remove-item').onclick = () => div.remove();
+        return div;
+    }
+    async function openEditModal(id) {
+        const month = document.getElementById('month-filter').value;
+        const emp = await api.one(id, month);
+        $('#edit-employee-id').value   = emp.id;
+        $('#edit-employee-name').value = emp.name;
+        $('#edit-employee-number').value = emp.number;
+        $('#edit-employee-position').value = emp.position;
+
+        const pc = $('#plus-items-container');  pc.innerHTML = '';
+        const mc = $('#minus-items-container'); mc.innerHTML = '';
+
+        // 原样渲染
+        (emp.plus  || []).forEach(p => pc.appendChild(createItemRow(p.reason, p.score)));
+        (emp.minus || []).forEach(m => mc.appendChild(createItemRow(m.reason, Math.abs(m.score))));
+
+        // 不再强制补空行，让用户自己添加
+        $('#edit-modal').style.display = 'flex';
+    }
+    $('#add-plus-item').onclick  = () => $('#plus-items-container').appendChild(createItemRow());
+    $('#add-minus-item').onclick = () => $('#minus-items-container').appendChild(createItemRow());
+    $('#close-modal').onclick = $('#cancel-edit').onclick = () => $('#edit-modal').style.display = 'none';
+
+    /* ========== 保存 ========== */
+    $('#edit-form').onsubmit = async (e) => {
+        e.preventDefault();
+
+        const invalidInputs = [...document.querySelectorAll('#edit-form input:invalid')];
+        if (invalidInputs.length > 0) {
+            alert('请完善已填写的项目内容');
+            return;
+        }
+
+        const id = +$('#edit-employee-id').value;
+        const plus = [...$$('#plus-items-container  > div')]
+            .map(div => ({
+                reason: div.children[0].value.trim(),
+                score : Math.abs(parseInt(div.children[1].value) || 0)
+            }))
+            .filter(p => p.reason && p.score > 0);
+
+        const minus = [...$$('#minus-items-container > div')]
+            .map(div => ({
+                reason: div.children[0].value.trim(),
+                score : Math.abs(parseInt(div.children[1].value) || 0)
+            }))
+            .filter(m => m.reason && m.score > 0);
+
+        const month = document.getElementById('month-filter').value;
+
+
+        const payload = {
+            plus: plus,
+            minus: minus
+        };
+
+        await api.save(id, payload, month);
+        employees = await api.list(month);
+        calculateScores();
+        renderTable();
+        $('#edit-modal').style.display = 'none';
+    };
+
+    /* ========== 搜索 & 重置 ========== */
+    $('#search-employee').oninput = () => {
+        const key = $('#search-employee').value.trim().toLowerCase();
+        const filtered = key
+            ? employees.filter(e => e.name.includes(key) || e.number.includes(key) || e.position.includes(key))
+            : employees;
+        currentPage = 1;
+        renderTable(filtered);
+    };
+    $('#reset-filters').onclick = () => {
+        $('#search-employee').value = '';
+        currentPage = 1;
+        renderTable();
+    };
+
+    /* ========== 打印 / 导出 ========== */
+    $('#export-excel').onclick = () => alert('导出Excel功能待实现');
+    $('#print-table').onclick   = () => window.print();
+
+    /* ========== 初始化 ========== */
+    (async () => {
+        const month = document.getElementById('month-filter').value;
+        employees = await api.list(month);
+        // 模拟权限数据
+        employees.forEach(emp => {
+            emp.hasPermission = false; // 示例：偶数ID的员工有编辑权限
+        });
+        calculateScores();
+        renderTable();
+    })();
+</script>
+<script>
+    // 登录状态检查
+    document.addEventListener('DOMContentLoaded', function() {
+        // 清除可能导致问题的localStorage项
+        // localStorage.removeItem('isLoggedIn');
+
+        const isLoggedIn = localStorage.getItem('isLoggedIn') === 'true';
+        console.log('登录状态:', isLoggedIn);
+
+        const loginBtn = document.getElementById('login-btn');
+        const userInfo = document.getElementById('user-info');
+        const logoutBtn = document.getElementById('logout-btn');
+        const exportExcel = document.getElementById('export-excel');
+        const printTable = document.getElementById('print-table');
+        const operationColumn = document.getElementById('operation-column');
+        const permissionColumn = document.getElementById('permission-column');
+
+        // 未登录状态处理
+        if (!isLoggedIn) {
+            console.log('未登录状态，显示登录按钮');
+            loginBtn.classList.remove('hidden');
+            userInfo.classList.add('hidden');
+            logoutBtn.classList.add('hidden');
+            operationColumn.classList.add('hidden');
+            permissionColumn.classList.add('hidden');
+        } else {
+            console.log('已登录状态，隐藏登录按钮');
+            loginBtn.classList.add('hidden');
+            userInfo.classList.remove('hidden');
+            logoutBtn.classList.remove('hidden');
+            operationColumn.classList.remove('hidden');
+            permissionColumn.classList.remove('hidden');
+        }
+
+        // 登录按钮点击事件
+        loginBtn.addEventListener('click', function() {
+            console.log('登录按钮被点击，跳转到登录页面');
+            window.location.href = 'login.html';
+        });
+
+        // 导出Excel按钮点击事件
+        exportExcel.addEventListener('click', function() {
+            if (!isLoggedIn) {
+                console.log('未登录，点击导出Excel，提示登录');
+                alert('请先登录以使用导出Excel功能');
+                window.location.href = 'login.html';
+                return;
+            }
+            // 登录后的导出逻辑可在此处添加
+            // alert('Excel导出功能已触发');
+        });
+
+        // 打印表格按钮点击事件
+        printTable.addEventListener('click', function() {
+            if (!isLoggedIn) {
+                alert('请先登录以使用打印功能');
+                window.location.href = 'login.html';
+                return;
+            }
+            window.print();
+        });
+    });
+</script>
+</body>
+</html>

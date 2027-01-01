@@ -1,0 +1,9 @@
+build/
+bin/
+out/
+.gradle/
+*.class
+.idea/
+*.iml
+.vscode/
+.DS_Store
